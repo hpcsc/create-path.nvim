@@ -151,6 +151,38 @@ describe("create_path.create", function()
 		assert.are.equal(1, vim.fn.filereadable(root .. "/asked/file.txt"))
 	end)
 
+	it("shows choices for the original buffer when picker changes buffer context", function()
+		local root = temp_root()
+		git({ "git", "init" }, root)
+		local nested = root .. "/nested/deep"
+		vim.fn.mkdir(nested, "p")
+		vim.api.nvim_buf_set_name(0, nested .. "/notes.md")
+		set_line("`asked/file.txt`", 1)
+
+		local labels = {}
+		package.loaded["snacks"] = {
+			picker = {
+				select = function(items, opts, on_choice)
+					vim.cmd("enew")
+					vim.api.nvim_buf_set_name(0, "")
+					for _, item in ipairs(items) do
+						table.insert(labels, opts.format_item(item))
+					end
+					vim.cmd("bprev")
+					on_choice(items[1])
+				end,
+			},
+		}
+
+		create_path.create({ base = "ask", select = "snacks" })
+		package.loaded["snacks"] = nil
+
+		assert.is_true(labels[1]:find(nested, 1, true) ~= nil)
+		assert.is_true(labels[2]:find(root, 1, true) ~= nil)
+		assert.is_true(labels[3]:find(vim.fn.getcwd(), 1, true) ~= nil)
+		assert.are.equal(1, vim.fn.filereadable(nested .. "/asked/file.txt"))
+	end)
+
 	it("does not overwrite an existing file", function()
 		local root = temp_root()
 		local path = root .. "/existing.txt"

@@ -125,9 +125,18 @@ local function base_dir(base)
 	return dir
 end
 
-local function make_absolute(path, is_dir, base)
+local function resolve_base_dirs()
+	return {
+		file = base_dir("file"),
+		root = base_dir("root"),
+		cwd = base_dir("cwd"),
+	}
+end
+
+local function make_absolute(path, is_dir, base, base_dirs)
 	if path:sub(1, 1) ~= "/" then
-		path = base_dir(base) .. "/" .. path
+		local dir = (base_dirs and base_dirs[base]) or base_dir(base)
+		path = dir .. "/" .. path
 	end
 
 	path = vim.fn.fnamemodify(path, ":p")
@@ -214,8 +223,10 @@ function M.create(opts)
 		return nil
 	end
 
+	local base_dirs = resolve_base_dirs()
+
 	local function with_base(base)
-		local absolute = make_absolute(path, is_dir, base)
+		local absolute = make_absolute(path, is_dir, base, base_dirs)
 		return create_absolute(absolute, is_dir, opts)
 	end
 
@@ -236,7 +247,7 @@ function M.create(opts)
 	pick(choices, {
 		prompt = "Create " .. (is_dir and "directory" or "file") .. " relative to:",
 		format_item = function(item)
-			return item.label .. " (" .. base_dir(item.base) .. ")"
+			return item.label .. " (" .. (base_dirs[item.base] or "") .. ")"
 		end,
 	}, function(choice)
 		if not choice then
