@@ -1,0 +1,16 @@
+version: "3"
+
+tasks:
+  test:
+    desc: Run tests
+    cmds:
+      - |
+        nvim --headless -u tests/minimal_init.lua \
+          -c "PlenaryBustedDirectory tests {minimal_init = 'tests/minimal_init.lua', sequential = true}"
+
+  deps:test:
+    desc: Install test dependencies
+    status:
+      - test -d /tmp/plenary.nvim
+    cmds:
+      - git clone --depth 1 https://github.com/nvim-lua/plenary.nvim /tmp/plenary.nvim

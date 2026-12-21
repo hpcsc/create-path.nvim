@@ -1,0 +1,90 @@
+local create_path = require("create_path")
+
+local function set_line(line, col)
+	vim.api.nvim_buf_set_lines(0, 0, -1, false, { line })
+	vim.api.nvim_win_set_cursor(0, { 1, col })
+end
+
+local function temp_root()
+	local root = vim.fn.tempname()
+	vim.fn.mkdir(root, "p")
+	return root
+end
+
+describe("create_path.create", function()
+	before_each(function()
+		package.loaded["create_path"] = nil
+		create_path = require("create_path")
+		create_path.setup({ base = "file", notify = false })
+		vim.cmd("enew")
+	end)
+
+	it("creates a relative file from a backticked path", function()
+		local root = temp_root()
+		vim.api.nvim_buf_set_name(0, root .. "/notes.md")
+		set_line("see `path/to/a/file` here", 7)
+
+		local result = create_path.create()
+
+		assert.are.equal(root .. "/path/to/a/file", result)
+		assert.are.equal(1, vim.fn.filereadable(root .. "/path/to/a/file"))
+		assert.are.equal(root .. "/notes.md", vim.api.nvim_buf_get_name(0))
+	end)
+
+	it("creates an absolute directory when path ends with slash", function()
+		local root = temp_root()
+		local dir = root .. "/absolute/path/to/a/folder/"
+		set_line("create " .. dir, 8)
+
+		local result = create_path.create()
+
+		assert.are.equal(root .. "/absolute/path/to/a/folder", result)
+		assert.are.equal(1, vim.fn.isdirectory(root .. "/absolute/path/to/a/folder"))
+	end)
+
+	it("creates without opening by default", function()
+		local root = temp_root()
+		vim.api.nvim_buf_set_name(0, root .. "/notes.md")
+		set_line("`file.txt`", 1)
+
+		create_path.create()
+
+		assert.are.equal(1, vim.fn.filereadable(root .. "/file.txt"))
+		assert.are.equal(root .. "/notes.md", vim.api.nvim_buf_get_name(0))
+	end)
+
+	it("opens when open is true", function()
+		local root = temp_root()
+		vim.api.nvim_buf_set_name(0, root .. "/notes.md")
+		set_line("`file.txt`", 1)
+
+		create_path.create({ open = true })
+
+		assert.are.equal(root .. "/file.txt", vim.api.nvim_buf_get_name(0))
+	end)
+
+	it("resolves relative paths from cwd when base is cwd", function()
+		local root = temp_root()
+		local previous = vim.fn.getcwd()
+		vim.cmd.cd(vim.fn.fnameescape(root))
+		set_line("`from-cwd/file.txt`", 1)
+
+		local result = create_path.create({ base = "cwd" })
+
+		vim.cmd.cd(vim.fn.fnameescape(previous))
+		assert.are.equal(root .. "/from-cwd/file.txt", result)
+		assert.are.equal(1, vim.fn.filereadable(root .. "/from-cwd/file.txt"))
+	end)
+
+	it("does not overwrite an existing file", function()
+		local root = temp_root()
+		local path = root .. "/existing.txt"
+		vim.fn.writefile({ "original" }, path)
+		vim.api.nvim_buf_set_name(0, root .. "/notes.md")
+		set_line("`existing.txt`", 1)
+
+		create_path.create()
+
+		assert.are.same({ "original" }, vim.fn.readfile(path))
+	end)
+end)
