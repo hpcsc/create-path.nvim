@@ -55,8 +55,8 @@ require("create_path").create({ base = "cwd" })
   - `"root"` uses the Git repository root (falls back to current working directory).
   - `"cwd"` uses the current working directory.
 - `select` (`"snacks"` or `"vim_ui"`, default `"snacks"`): UI used when `base = "ask"`.
-  - `"snacks"` uses `Snacks.picker.select` when available, then falls back to `vim.ui.select`.
-  - `"vim_ui"` always uses `vim.ui.select`.
+  - `"snacks"` uses `Snacks.picker.select` directly when available, then falls back to `vim.ui.select`. This bypasses any global `vim.ui.select` provider.
+  - `"vim_ui"` uses the current `vim.ui.select` provider. Snacks can provide this with `picker = { ui_select = true }`; Telescope can provide it with `telescope-ui-select.nvim`. Enable only one global provider; the last one loaded wins.
 - `notify` (boolean, default `true`): show status messages.
 
 Absolute paths ignore `base`.
