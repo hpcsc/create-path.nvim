@@ -20,6 +20,7 @@ A trailing `/` means "directory". Missing parent directories are created.
   opts = {
     open = false, -- open the created path
     base = "ask", -- "ask", "file", "root", or "cwd" for relative paths
+    select = "snacks", -- "snacks" or "vim_ui" for ask mode
     notify = true,
   },
   keys = {
@@ -53,6 +54,10 @@ require("create_path").create({ base = "cwd" })
   - `"file"` uses the current buffer's directory.
   - `"root"` uses the Git repository root (falls back to current working directory).
   - `"cwd"` uses the current working directory.
+- `select` (`"snacks"` or `"vim_ui"`, default `"snacks"`): UI used when `base = "ask"`.
+  - `"snacks"` uses `Snacks.picker.select` when available, then falls back to `vim.ui.select`.
+  - `"vim_ui"` always uses `vim.ui.select`.
 - `notify` (boolean, default `true`): show status messages.
 
 Absolute paths ignore `base`.
+In ask mode, each choice shows the resolved directory path.

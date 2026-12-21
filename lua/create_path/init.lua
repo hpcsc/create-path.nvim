@@ -4,6 +4,7 @@ local config = {
 	open = false,
 	base = "ask",
 	notify = true,
+	select = "snacks",
 }
 
 local function uv()
@@ -176,6 +177,18 @@ local function create_absolute(path, is_dir, opts)
 	return path
 end
 
+local function pick(items, opts, on_choice, select_backend)
+	if select_backend == "snacks" then
+		local ok, snacks = pcall(require, "snacks")
+		if ok and snacks and snacks.picker and type(snacks.picker.select) == "function" then
+			snacks.picker.select(items, opts, on_choice)
+			return
+		end
+	end
+
+	vim.ui.select(items, opts, on_choice)
+end
+
 function M.setup(opts)
 	config = vim.tbl_deep_extend("force", config, opts or {})
 end
@@ -218,17 +231,17 @@ function M.create(opts)
 		{ label = "Current working directory", base = "cwd" },
 	}
 
-	vim.ui.select(choices, {
+	pick(choices, {
 		prompt = "Create " .. (is_dir and "directory" or "file") .. " relative to:",
 		format_item = function(item)
-			return item.label
+			return item.label .. " (" .. base_dir(item.base) .. ")"
 		end,
 	}, function(choice)
 		if not choice then
 			return
 		end
 		with_base(choice.base)
-	end)
+	end, opts.select)
 end
 
 return M

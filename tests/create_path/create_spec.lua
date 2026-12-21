@@ -23,7 +23,7 @@ describe("create_path.create", function()
 	before_each(function()
 		package.loaded["create_path"] = nil
 		create_path = require("create_path")
-		create_path.setup({ base = "file", notify = false })
+		create_path.setup({ base = "file", notify = false, select = "vim_ui" })
 		vim.cmd("enew")
 	end)
 
@@ -108,8 +108,12 @@ describe("create_path.create", function()
 
 		local original_select = vim.ui.select
 		local prompted = false
-		vim.ui.select = function(items, _, on_choice)
+		local labels = {}
+		vim.ui.select = function(items, opts, on_choice)
 			prompted = true
+			for _, item in ipairs(items) do
+				table.insert(labels, opts.format_item(item))
+			end
 			on_choice(items[2])
 		end
 
@@ -117,8 +121,34 @@ describe("create_path.create", function()
 		vim.ui.select = original_select
 
 		assert.is_true(prompted)
+		assert.is_true(labels[2]:find(root, 1, true) ~= nil)
 		assert.are.equal(1, vim.fn.filereadable(root .. "/asked/file.txt"))
 		assert.are.equal(0, vim.fn.filereadable(nested .. "/asked/file.txt"))
+	end)
+
+	it("uses snacks picker when select is snacks", function()
+		local root = temp_root()
+		git({ "git", "init" }, root)
+		local nested = root .. "/nested/deep"
+		vim.fn.mkdir(nested, "p")
+		vim.api.nvim_buf_set_name(0, nested .. "/notes.md")
+		set_line("`asked/file.txt`", 1)
+
+		local prompted = false
+		package.loaded["snacks"] = {
+			picker = {
+				select = function(items, _, on_choice)
+					prompted = true
+					on_choice(items[2])
+				end,
+			},
+		}
+
+		create_path.create({ base = "ask", select = "snacks" })
+		package.loaded["snacks"] = nil
+
+		assert.is_true(prompted)
+		assert.are.equal(1, vim.fn.filereadable(root .. "/asked/file.txt"))
 	end)
 
 	it("does not overwrite an existing file", function()
