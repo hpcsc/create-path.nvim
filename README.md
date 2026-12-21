@@ -16,10 +16,10 @@ A trailing `/` means "directory". Missing parent directories are created.
 
 ```lua
 {
-  dir = "~/Personal/Code/create-path.nvim", -- or the git URL once published
+  "hpcsc/create-path.nvim",
   opts = {
     open = false, -- open the created path
-    base = "file", -- "file" or "cwd" for relative paths
+    base = "ask", -- "ask", "file", "root", or "cwd" for relative paths
     notify = true,
   },
   keys = {
@@ -40,11 +40,19 @@ Lua API:
 ```lua
 require("create_path").create()
 require("create_path").create({ open = true })
+require("create_path").create({ base = "file" })
+require("create_path").create({ base = "root" })
 require("create_path").create({ base = "cwd" })
 ```
 
 ## Options
 
 - `open` (boolean, default `false`): open the file or directory after creating it.
-- `base` (`"file"` or `"cwd"`, default `"file"`): base directory for relative paths. `"file"` uses the current buffer's directory.
+- `base` (`"ask"`, `"file"`, `"root"`, or `"cwd"`, default `"ask"`): how to resolve relative paths.
+  - `"ask"` prompts to choose current file directory, repository root, or current working directory.
+  - `"file"` uses the current buffer's directory.
+  - `"root"` uses the Git repository root (falls back to current working directory).
+  - `"cwd"` uses the current working directory.
 - `notify` (boolean, default `true`): show status messages.
+
+Absolute paths ignore `base`.

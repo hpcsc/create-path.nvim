@@ -2,7 +2,7 @@ local M = {}
 
 local config = {
 	open = false,
-	base = "file",
+	base = "ask",
 	notify = true,
 }
 
@@ -75,7 +75,7 @@ local function path_under_cursor()
 	return nil
 end
 
-local function resolve(raw, opts)
+local function normalize(raw)
 	local path = raw:gsub("^[`'\"%s]+", ""):gsub("[`'\",%)%]>%s]+$", "")
 	if path == "" then
 		return nil
@@ -83,51 +83,60 @@ local function resolve(raw, opts)
 
 	local is_dir = path:sub(-1) == "/"
 	path = vim.fn.expand(path)
+	return path, is_dir
+end
 
-	if path:sub(1, 1) ~= "/" then
-		local base
-		if opts.base == "cwd" then
-			base = uv().cwd()
-		else
-			base = vim.fn.expand("%:p:h")
-			if base == nil or base == "" or base == "." then
-				base = uv().cwd()
-			end
+local function root_dir()
+	local name = vim.api.nvim_buf_get_name(0)
+	local source = name
+	if source == "" then
+		source = uv().cwd()
+	end
+
+	if vim.fs and vim.fs.root then
+		local root = vim.fs.root(source, { ".git" })
+		if root and root ~= "" then
+			return root
 		end
-		path = base .. "/" .. path
+	end
+
+	local out = vim.fn.systemlist("git -C " .. vim.fn.shellescape(vim.fn.fnamemodify(source, ":h")) .. " rev-parse --show-toplevel")
+	if vim.v.shell_error == 0 and out[1] and out[1] ~= "" then
+		return out[1]
+	end
+
+	return uv().cwd()
+end
+
+local function base_dir(base)
+	if base == "cwd" then
+		return uv().cwd()
+	end
+
+	if base == "root" then
+		return root_dir()
+	end
+
+	local dir = vim.fn.expand("%:p:h")
+	if dir == nil or dir == "" or dir == "." then
+		return uv().cwd()
+	end
+	return dir
+end
+
+local function make_absolute(path, is_dir, base)
+	if path:sub(1, 1) ~= "/" then
+		path = base_dir(base) .. "/" .. path
 	end
 
 	path = vim.fn.fnamemodify(path, ":p")
 	if is_dir and path:sub(-1) ~= "/" then
 		path = path .. "/"
 	end
-
-	return path, is_dir
+	return path
 end
 
-function M.setup(opts)
-	config = vim.tbl_deep_extend("force", config, opts or {})
-end
-
-function M.create(opts)
-	opts = vim.tbl_deep_extend("force", config, opts or {})
-
-	local raw = path_under_cursor()
-	if not raw then
-		if opts.notify then
-			vim.notify("create-path: no path under cursor", vim.log.levels.WARN)
-		end
-		return nil
-	end
-
-	local path, is_dir = resolve(raw, opts)
-	if not path then
-		if opts.notify then
-			vim.notify("create-path: could not resolve path: " .. raw, vim.log.levels.WARN)
-		end
-		return nil
-	end
-
+local function create_absolute(path, is_dir, opts)
 	if is_dir then
 		local dir = path:gsub("/+$", "")
 		local ok = vim.fn.mkdir(dir, "p")
@@ -165,6 +174,61 @@ function M.create(opts)
 		vim.cmd.edit(vim.fn.fnameescape(path))
 	end
 	return path
+end
+
+function M.setup(opts)
+	config = vim.tbl_deep_extend("force", config, opts or {})
+end
+
+function M.create(opts)
+	opts = vim.tbl_deep_extend("force", config, opts or {})
+
+	local raw = path_under_cursor()
+	if not raw then
+		if opts.notify then
+			vim.notify("create-path: no path under cursor", vim.log.levels.WARN)
+		end
+		return nil
+	end
+
+	local path, is_dir = normalize(raw)
+	if not path then
+		if opts.notify then
+			vim.notify("create-path: could not resolve path: " .. raw, vim.log.levels.WARN)
+		end
+		return nil
+	end
+
+	local function with_base(base)
+		local absolute = make_absolute(path, is_dir, base)
+		return create_absolute(absolute, is_dir, opts)
+	end
+
+	if path:sub(1, 1) == "/" then
+		return with_base("file")
+	end
+
+	if opts.base ~= "ask" then
+		return with_base(opts.base)
+	end
+
+	local choices = {
+		{ label = "Current file directory", base = "file" },
+		{ label = "Repository root", base = "root" },
+		{ label = "Current working directory", base = "cwd" },
+	}
+
+	vim.ui.select(choices, {
+		prompt = "Create " .. (is_dir and "directory" or "file") .. " relative to:",
+		format_item = function(item)
+			return item.label
+		end,
+	}, function(choice)
+		if not choice then
+			return
+		end
+		with_base(choice.base)
+	end)
 end
 
 return M

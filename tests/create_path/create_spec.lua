@@ -11,6 +11,14 @@ local function temp_root()
 	return root
 end
 
+local function git(cmd, cwd)
+	local prev = vim.fn.getcwd()
+	vim.cmd.cd(vim.fn.fnameescape(cwd))
+	vim.fn.system(cmd)
+	vim.cmd.cd(vim.fn.fnameescape(prev))
+	assert.are.equal(0, vim.v.shell_error)
+end
+
 describe("create_path.create", function()
 	before_each(function()
 		package.loaded["create_path"] = nil
@@ -74,6 +82,43 @@ describe("create_path.create", function()
 		vim.cmd.cd(vim.fn.fnameescape(previous))
 		assert.are.equal(root .. "/from-cwd/file.txt", result)
 		assert.are.equal(1, vim.fn.filereadable(root .. "/from-cwd/file.txt"))
+	end)
+
+	it("resolves relative paths from repository root when base is root", function()
+		local root = temp_root()
+		git({ "git", "init" }, root)
+		local nested = root .. "/nested/deep"
+		vim.fn.mkdir(nested, "p")
+		vim.api.nvim_buf_set_name(0, nested .. "/notes.md")
+		set_line("`from-root/file.txt`", 1)
+
+		local result = create_path.create({ base = "root" })
+
+		assert.are.equal(root .. "/from-root/file.txt", result)
+		assert.are.equal(1, vim.fn.filereadable(root .. "/from-root/file.txt"))
+	end)
+
+	it("asks for base when base is ask", function()
+		local root = temp_root()
+		git({ "git", "init" }, root)
+		local nested = root .. "/nested/deep"
+		vim.fn.mkdir(nested, "p")
+		vim.api.nvim_buf_set_name(0, nested .. "/notes.md")
+		set_line("`asked/file.txt`", 1)
+
+		local original_select = vim.ui.select
+		local prompted = false
+		vim.ui.select = function(items, _, on_choice)
+			prompted = true
+			on_choice(items[2])
+		end
+
+		create_path.create({ base = "ask" })
+		vim.ui.select = original_select
+
+		assert.is_true(prompted)
+		assert.are.equal(1, vim.fn.filereadable(root .. "/asked/file.txt"))
+		assert.are.equal(0, vim.fn.filereadable(nested .. "/asked/file.txt"))
 	end)
 
 	it("does not overwrite an existing file", function()
