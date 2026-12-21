@@ -125,6 +125,33 @@ local function base_dir(base)
 	return dir
 end
 
+local function display_path(path)
+	path = vim.fn.fnamemodify(path, ":~")
+	local limit = math.max(30, vim.o.columns - 40)
+	if #path <= limit then
+		return path
+	end
+
+	local tail_start = #path + 1
+	if path:sub(-1) == "/" then
+		tail_start = tail_start - 1
+	end
+	for _ = 1, 2 do
+		local prev_sep = path:sub(1, tail_start - 1):match(".*()/")
+		if not prev_sep then
+			break
+		end
+		tail_start = prev_sep
+	end
+	local tail = path:sub(tail_start)
+
+	local head_len = limit - 1 - #tail
+	if head_len < 1 then
+		head_len = 1
+	end
+	return path:sub(1, head_len) .. "…" .. tail
+end
+
 local function resolve_base_dirs()
 	return {
 		file = base_dir("file"),
@@ -247,7 +274,7 @@ function M.create(opts)
 	pick(choices, {
 		prompt = "Create " .. (is_dir and "directory" or "file") .. " relative to:",
 		format_item = function(item)
-			return item.label .. " (" .. (base_dirs[item.base] or "") .. ")"
+			return item.label .. " (" .. display_path(base_dirs[item.base] or "") .. ")"
 		end,
 	}, function(choice)
 		if not choice then

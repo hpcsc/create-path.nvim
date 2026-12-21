@@ -177,10 +177,32 @@ describe("create_path.create", function()
 		create_path.create({ base = "ask", select = "snacks" })
 		package.loaded["snacks"] = nil
 
-		assert.is_true(labels[1]:find(nested, 1, true) ~= nil)
+		assert.is_true(labels[1]:find("nested/deep", 1, true) ~= nil)
 		assert.is_true(labels[2]:find(root, 1, true) ~= nil)
-		assert.is_true(labels[3]:find(vim.fn.getcwd(), 1, true) ~= nil)
+		assert.is_true(labels[3]:find(vim.fn.fnamemodify(vim.fn.getcwd(), ":t"), 1, true) ~= nil)
 		assert.are.equal(1, vim.fn.filereadable(nested .. "/asked/file.txt"))
+	end)
+
+	it("shortens long base paths without hiding the last directories", function()
+		local root = temp_root()
+		local nested = root .. "/one/two/three/four/five/six/seven/eight"
+		vim.fn.mkdir(nested, "p")
+		vim.api.nvim_buf_set_name(0, nested .. "/notes.md")
+		set_line("`asked/file.txt`", 1)
+
+		local labels = {}
+		vim.ui.select = function(items, opts, on_choice)
+			for _, item in ipairs(items) do
+				table.insert(labels, opts.format_item(item))
+			end
+			on_choice(nil)
+		end
+
+		create_path.create({ base = "ask", select = "vim_ui" })
+
+		assert.is_true(labels[1]:find("…", 1, true) ~= nil)
+		assert.is_true(labels[1]:find("seven/eight", 1, true) ~= nil)
+		assert.is_true(#labels[1] < #nested + 30)
 	end)
 
 	it("does not overwrite an existing file", function()
