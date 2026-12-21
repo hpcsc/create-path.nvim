@@ -181,8 +181,10 @@ local function pick(items, opts, on_choice, select_backend)
 	if select_backend == "snacks" then
 		local ok, snacks = pcall(require, "snacks")
 		if ok and snacks and snacks.picker and type(snacks.picker.select) == "function" then
-			snacks.picker.select(items, opts, on_choice)
-			return
+			local selected = pcall(snacks.picker.select, items, opts, on_choice)
+			if selected then
+				return
+			end
 		end
 	end
 
